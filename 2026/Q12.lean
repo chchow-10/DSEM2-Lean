@@ -6,8 +6,28 @@ import Mathlib.Tactic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 import Mathlib.MeasureTheory.Measure.Lebesgue.VolumeOfBalls
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.Geometry.Euclidean.Circumcenter
 
-/-! ## HKDSE 2026 M2 Question 12 -/
+/-! ## HKDSE 2026 M2 Question 12
+12. The position vectors of the points $P$, $Q$ and $R$ are
+$\mathbf{i} + 2\mathbf{j} + 3\mathbf{k}$, $-\mathbf{i} - 2\mathbf{j} - 3\mathbf{k}$
+and $7\mathbf{i} - 2\mathbf{j} + \mathbf{k}$ respectively.
+Let $O$ be the origin.
+
+(a) Prove that $\triangle PQR$ is an isosceles triangle. (2 marks)
+(b) Let $M$ be the mid-point of $QR$ and $X$ be a point lying on $PM$ such that $PX : XM = \lambda : 1$.
+Express $\overrightarrow{OX}$ in terms of $\lambda$. (3 marks)
+(c) Denote the circumcircle of $\triangle PQR$ by $S$ and let $B$ be the region bounded by $S$.
+Let $V$ be the point $(-1, 5, 2)$.
+
+  (i) Find the position vector of the centre of $S$.
+  (ii) Find the volume of the circular cone with vertex $V$ and base $B$.
+  (iii) Let $Z$ be a point with position vector $\overrightarrow{OV} + k\overrightarrow{OR}$,
+  where $k$ is a constant. Someone claims that the volume of the circular cone with vertex $Z$
+  and base $B$ is independent of $k$. Do you agree? Explain your answer. (8 marks)
+
+ -/
+
 
 /- ======== Helpers ======== -/
 abbrev Vec3 := EuclideanSpace ℝ (Fin 3)
@@ -62,37 +82,36 @@ def IsIsosceles (A B C : Vec3) : Prop :=
   ‖B - A‖ = ‖C - A‖ ∨ ‖A - B‖ = ‖C - B‖ ∨ ‖A - C‖ = ‖B - C‖
 
 /-! ### Q12(a): Prove that △PQR is an isosceles triangle -/
-
 lemma q12a_PR_vec : OR - OP = vec3 6 (-4) (-2) := by
-  rw [OR, OP, vec3_sub]
-  norm_num
-
-lemma q12a_PR_norm : ‖OR - OP‖ = Real.sqrt 56 := by
-  rw [q12a_PR_vec, vec3_norm]
-  norm_num
+    rw [OR, OP, vec3_sub]
+    norm_num
 
 lemma q12a_PQ_vec : OQ - OP = vec3 (-2) (-4) (-6) := by
-  rw [OQ, OP, vec3_sub]
-  norm_num
-
-lemma q12a_PQ_norm : ‖OQ - OP‖ = Real.sqrt 56 := by
-  rw [q12a_PQ_vec, vec3_norm]
-  norm_num
+    rw [OQ, OP, vec3_sub]
+    norm_num
 
 /-- Q12(a): △PQR is an isosceles triangle (since PQ = PR = √56). -/
 theorem m2_2026_q12a : IsIsosceles OP OQ OR := by
+  have q12a_PR_norm : ‖OR - OP‖ = Real.sqrt 56 := by
+    rw [q12a_PR_vec, vec3_norm]
+    norm_num
+  have q12a_PQ_norm : ‖OQ - OP‖ = Real.sqrt 56 := by
+    rw [q12a_PQ_vec, vec3_norm]
+    norm_num
   left
   rw [q12a_PQ_norm, q12a_PR_norm]
 
-/- ========== 12(b) =========== -/
 
 /-! ### Q12(b): Express OX in terms of λ where M is the midpoint of QR and PX : XM = λ : 1 -/
 
 /-- Mid-point M of QR: OM = (OQ + OR) / 2 -/
-noncomputable def OM : Vec3 := (1 / 2 : ℝ) • (OQ + OR)
+noncomputable def OM : Vec3 := midpoint ℝ OQ OR
+
+lemma OM_eq : OM = (1 / 2 : ℝ) • (OQ + OR) := by
+  rw [OM, midpoint_eq_smul_add, invOf_eq_inv, one_div]
 
 lemma q12b_OM : OM = vec3 3 (-2) (-1) := by
-  rw [OM, OQ, OR, vec3_add, vec3_smul]
+  rw [OM_eq, OQ, OR, vec3_add, vec3_smul]
   norm_num
 
 /-- Q12(b): If X lies on PM with PX : XM = lam : 1 (i.e. OX - OP = lam • (OM - OX)),
@@ -131,6 +150,35 @@ theorem m2_2026_q12b {lam : ℝ} {OX : Vec3} (hlam : 0 < lam)
 
 /-! ### Q12(c)(i): Find the position vector of the centre C of the circumcircle S -/
 
+/-- P, Q, R are affinely independent, so they form a triangle in ℝ³. -/
+lemma pqr_affineIndependent : AffineIndependent ℝ ![OP, OQ, OR] := by
+  rw [affineIndependent_iff_of_fintype]
+  intro w hw_sum hw_comb i
+  rw [Finset.weightedVSub_eq_linear_combination _ hw_sum] at hw_comb
+  have h0 := congr_fun (congr_arg WithLp.ofLp hw_comb) 0
+  have h1 := congr_fun (congr_arg WithLp.ofLp hw_comb) 1
+  have h2 := congr_fun (congr_arg WithLp.ofLp hw_comb) 2
+  simp only [Fin.sum_univ_three, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons,
+    PiLp.add_apply, PiLp.smul_apply, PiLp.zero_apply, smul_eq_mul,
+    OP, OQ, OR, vec3] at h0 h1 h2
+  rw [Fin.sum_univ_three] at hw_sum
+  have hw0 : w 0 = 0 := by linarith
+  have hw1 : w 1 = 0 := by linarith
+  have hw2 : w 2 = 0 := by linarith
+  fin_cases i
+  · exact hw0
+  · exact hw1
+  · exact hw2
+
+/-- The triangle △PQR as a 2-simplex in ℝ³. -/
+noncomputable def triPQR : Affine.Triangle ℝ Vec3 :=
+  ⟨![OP, OQ, OR], pqr_affineIndependent⟩
+
+/-- S: the circumcircle (2D circumsphere) of △PQR. -/
+noncomputable def circumcircleS : EuclideanGeometry.Sphere Vec3 :=
+  triPQR.circumsphere
+
 /-- O is the midpoint of PQ: (OP + OQ) / 2 = 0 -/
 lemma q12ci_mid_PQ : (1 / 2 : ℝ) • (OP + OQ) = 0 := by
   rw [OP, OQ, vec3_add, vec3_smul]
@@ -141,29 +189,131 @@ lemma q12ci_acute : inner ℝ (OQ - OP) (OR - OP) = 16 := by
   rw [q12a_PQ_vec, q12a_PR_vec, vec3_inner]
   norm_num
 
-/-- Q12(c)(i): For the circumcentre C on segment PM (PC : CM = t : 1, with CP = CQ),
-    OC = (23/9)i - (10/9)j - (1/9)k. -/
-theorem m2_2026_q12ci {OC : Vec3} {t : ℝ} (ht : 0 < t)
-    (h_on_PM : OC - OP = t • (OM - OC))
-    (h_equidist : ‖OC - OP‖ = ‖OC - OQ‖) :
-    OC = vec3 (23 / 9) (-10 / 9) (-1 / 9) := by
-  -- Since O is the midpoint of PQ (OQ = -OP) and CP = CQ, we have OC ⊥ OP
+/-- Q12(c)(i): Following the solution notes:
+    1. O is the midpoint of PQ and CP = CQ, so OC ⊥ OP.
+    2. PQ · PR = 16 > 0 and PQ = PR, so △PQR is acute; combined with C on line PM,
+       we get `Sbtw ℝ OP C OM` (C lies strictly on segment PM).
+    3. Let PC : CM = t : 1 (t > 0), apply Q12(b), and solve OC · OP = 0 to get t = 7/2. -/
+theorem m2_2026_q12ci :
+    circumcircleS.center = vec3 (23 / 9) (-10 / 9) (-1 / 9) := by
+  set C : Vec3 := circumcircleS.center
+  -- Step 1: C is equidistant from P, Q, R
+  have hCP : ‖C - OP‖ = triPQR.circumradius := by
+    rw [← dist_eq_norm, dist_comm]
+    exact triPQR.dist_circumcenter_eq_circumradius 0
+  have hCQ : ‖C - OQ‖ = triPQR.circumradius := by
+    rw [← dist_eq_norm, dist_comm]
+    exact triPQR.dist_circumcenter_eq_circumradius 1
+  have hCR : ‖C - OR‖ = triPQR.circumradius := by
+    rw [← dist_eq_norm, dist_comm]
+    exact triPQR.dist_circumcenter_eq_circumradius 2
+  -- Step 2: O is the midpoint of PQ (OQ = -OP), so OC ⊥ OP
   have hOQ : OQ = -OP := by
-    rw [OQ, OP]
-    ext i
-    fin_cases i <;> simp [vec3]
-  have hOC_perp_OP : inner ℝ OC OP = 0 := by
-    have hsq : ‖OC - OP‖ ^ 2 = ‖OC + OP‖ ^ 2 := by
-      rw [h_equidist, hOQ, sub_neg_eq_add]
+    rw [OQ, OP]; ext i; fin_cases i <;> simp [vec3]
+  have hOC_perp_OP : inner ℝ C OP = 0 := by
+    have hsq : ‖C - OP‖ ^ 2 = ‖C + OP‖ ^ 2 := by
+      rw [hCP, ← hCQ, hOQ, sub_neg_eq_add]
     rw [norm_sub_sq_real, norm_add_sq_real] at hsq
     linarith
-  -- Express OC in terms of t by Q12(b), then solve OC · OP = 0
-  have hOC := m2_2026_q12b ht h_on_PM
+  -- Step 3: C lies in the plane of △PQR and on line PM (since PQ = PR and CQ = CR)
+  have hC_span : C ∈ affineSpan ℝ (Set.range triPQR.points) :=
+    triPQR.circumcenter_mem_affineSpan
+  obtain ⟨w, hw_sum, hw_comb⟩ := eq_affineCombination_of_mem_affineSpan_of_fintype hC_span
+  rw [Finset.affineCombination_eq_linear_combination _ _ _ hw_sum] at hw_comb
+  rw [Fin.sum_univ_three] at hw_sum hw_comb
+  simp only [triPQR, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+    Matrix.head_cons, Matrix.tail_cons] at hw_comb
+  have hC_perp_QR : inner ℝ (C - OM) (OQ - OR) = 0 := by
+    have hsq : ‖C - OQ‖ ^ 2 = ‖C - OR‖ ^ 2 := by rw [hCQ, hCR]
+    have h1 : C - OQ = (C - OM) - (1 / 2 : ℝ) • (OQ - OR) := by rw [OM_eq]; module
+    have h2 : C - OR = (C - OM) + (1 / 2 : ℝ) • (OQ - OR) := by rw [OM_eq]; module
+    rw [h1, h2, norm_sub_sq_real, norm_add_sq_real, inner_smul_right] at hsq
+    linarith
+  have hP_perp_QR : inner ℝ (OP - OM) (OQ - OR) = 0 := by
+    rw [q12b_OM, OP, OQ, OR, vec3_sub, vec3_sub, vec3_inner]; norm_num
+  have hC_sub_OM : C - OM = w 0 • (OP - OM) + ((w 1 - w 2) / 2) • (OQ - OR) := by
+    have hOM2 : (2 : ℝ) • OM = OQ + OR := by rw [OM_eq]; module
+    have hsum : C - OM = (w 0 • OP + w 1 • OQ + w 2 • OR) - (w 0 + w 1 + w 2) • OM := by
+      rw [← hw_comb, hw_sum, one_smul]
+    rw [hsum]
+    calc (w 0 • OP + w 1 • OQ + w 2 • OR) - (w 0 + w 1 + w 2) • OM
+        = w 0 • (OP - OM) + ((w 1 - w 2) / 2) • (OQ - OR)
+            + ((w 1 + w 2) / 2) • (OQ + OR - (2 : ℝ) • OM) := by module
+      _ = w 0 • (OP - OM) + ((w 1 - w 2) / 2) • (OQ - OR) := by
+            rw [hOM2, sub_self, smul_zero, add_zero]
+  have hw12 : w 1 = w 2 := by
+    have hinner := hC_perp_QR
+    rw [hC_sub_OM, inner_add_left, inner_smul_left, inner_smul_left, hP_perp_QR,
+      mul_zero, zero_add, real_inner_self_eq_norm_sq] at hinner
+    have hQR_ne : ‖OQ - OR‖ ^ 2 ≠ 0 := by
+      rw [OQ, OR, vec3_sub, vec3_norm]; norm_num
+    have hcoeff : (w 1 - w 2) / 2 = 0 := (mul_eq_zero.mp hinner).resolve_right hQR_ne
+    linarith
+  set s : ℝ := 2 * w 1
+  have hC_line : C = (1 - s) • OP + s • OM := by
+    have hw0 : w 0 = 1 - s := by linarith
+    rw [hw_comb, hw0, ← hw12, OM_eq]
+    dsimp only [s]
+    module
+  -- Step 4: PQ · PR = 16 > 0 (△PQR is acute), hence C lies strictly on segment PM (Sbtw ℝ OP C OM)
+  have hPQ_PR : inner ℝ (OQ - OP) (OR - OP) = 16 := by
+    rw [OP, OQ, OR, vec3_sub, vec3_sub, vec3_inner]; norm_num
+  have hPQ_PR_pyth : inner ℝ (OQ - OP) (OR - OP) = ‖OM - OP‖ ^ 2 - ‖OQ - OM‖ ^ 2 := by
+    have hQ : OQ - OP = (OM - OP) + (OQ - OM) := by abel
+    have hR : OR - OP = (OM - OP) - (OQ - OM) := by rw [OM_eq]; module
+    rw [hQ, hR, inner_add_left,
+      inner_sub_right (OM - OP) (OM - OP) (OQ - OM),
+      inner_sub_right (OQ - OM) (OM - OP) (OQ - OM),
+      real_inner_self_eq_norm_sq, real_inner_self_eq_norm_sq,
+      real_inner_comm (OQ - OM) (OM - OP)]
+    ring
+  have h_eq_sq : (2 * s - 1) * ‖OM - OP‖ ^ 2 = ‖OQ - OM‖ ^ 2 := by
+    have hsq : ‖C - OP‖ ^ 2 = ‖C - OQ‖ ^ 2 := by rw [hCP, hCQ]
+    have h1 : C - OP = s • (OM - OP) := by rw [hC_line]; module
+    have h2 : C - OQ = (s - 1) • (OM - OP) - (OQ - OM) := by rw [hC_line]; module
+    have hperp : inner ℝ (OM - OP) (OQ - OM) = 0 := by
+      have hQM : OQ - OM = (1 / 2 : ℝ) • (OQ - OR) := by rw [OM_eq]; module
+      have hMP : OM - OP = -(OP - OM) := by abel
+      rw [hQM, hMP, inner_neg_left, inner_smul_right, hP_perp_QR]; ring
+    rw [h1, h2, norm_sub_sq_real, norm_smul, norm_smul, inner_smul_left, hperp] at hsq
+    simp only [Real.norm_eq_abs, mul_pow, sq_abs] at hsq
+    linarith
+  have hPM_pos : 0 < ‖OM - OP‖ ^ 2 := by
+    rw [q12b_OM, OP, vec3_sub, vec3_norm]; norm_num
+  have hQM_pos : 0 < ‖OQ - OM‖ ^ 2 := by
+    rw [q12b_OM, OQ, vec3_sub, vec3_norm]; norm_num
+  have hs_pos : 0 < s := by nlinarith
+  have hs_lt_one : s < 1 := by nlinarith
+  /- C lies strictly between P and M. -/
+  have hSbtw : Sbtw ℝ OP C OM := by
+    have hOM_ne_OP : OM ≠ OP := by
+      intro h; rw [h, sub_self, norm_zero] at hPM_pos; norm_num at hPM_pos
+    refine ⟨⟨s, ⟨by linarith, by linarith⟩, ?_⟩, ?_, ?_⟩
+    · rw [AffineMap.lineMap_apply_module, hC_line]
+    · intro h
+      have h0 : s • (OM - OP) = 0 := by rw [← sub_eq_zero.mpr h, hC_line]; module
+      rcases smul_eq_zero.mp h0 with hs0 | hdiff
+      · linarith
+      · exact hOM_ne_OP (sub_eq_zero.mp hdiff)
+    · intro h
+      have h0 : (1 - s) • (OP - OM) = 0 := by rw [← sub_eq_zero.mpr h, hC_line]; module
+      rcases smul_eq_zero.mp h0 with hs0 | hdiff
+      · linarith
+      · exact hOM_ne_OP (sub_eq_zero.mp hdiff).symm
+  -- Step 5: Let PC : CM = t : 1 (t > 0), apply Q12(b), and solve OC · OP = 0
+  set t : ℝ := s / (1 - s)
+  have ht_pos : 0 < t := div_pos hs_pos (by linarith)
+  have h_on_PM : C - OP = t • (OM - C) := by
+    have h1s : 1 - s ≠ 0 := by linarith
+    have hmul : (1 - s) • (C - OP) = s • (OM - C) := by rw [hC_line]; module
+    calc C - OP = (1 - s)⁻¹ • ((1 - s) • (C - OP)) := by rw [inv_smul_smul₀ h1s]
+      _ = (1 - s)⁻¹ • (s • (OM - C)) := by rw [hmul]
+      _ = t • (OM - C) := by rw [smul_smul]; dsimp only [t]; rw [div_eq_inv_mul]
+  have hOC := m2_2026_q12b ht_pos h_on_PM
   rw [hOC, OP, vec3_inner] at hOC_perp_OP
   have hne : 1 + t ≠ 0 := by linarith
   have ht_eq : (-4 * t + 14) / (1 + t) = 0 := by
-    rw [← hOC_perp_OP]
-    ring
+    rw [← hOC_perp_OP]; ring
   have ht_val : t = 7 / 2 := by
     have hnum : -4 * t + 14 = 0 := (div_eq_zero_iff.mp ht_eq).resolve_right hne
     linarith
@@ -171,7 +321,7 @@ theorem m2_2026_q12ci {OC : Vec3} {t : ℝ} (ht : 0 < t)
   ext i
   fin_cases i <;> simp [vec3] <;> norm_num
 
-
+/- ========= Proof for the volume of a cone ======== -/
 /-- Closed circular disk of radius r and centre C in the plane with unit normal n. -/
 def baseDisk (C n : Vec3) (r : ℝ) : Set Vec3 :=
   { b : Vec3 | inner ℝ (b - C) n = 0 ∧ ‖b - C‖ ≤ r }
